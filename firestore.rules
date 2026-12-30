@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Cada ruta vive bajo un código largo y al azar, que es la llave de entrada.
+    // Se puede abrir una ruta si se conoce su código, pero nadie puede listar los códigos.
+    match /espacios/{codigo} {
+      allow get, create, update: if codigo.size() >= 20;
+      allow list, delete: if false;
+
+      match /{grupo}/{documento} {
+        allow read, write: if codigo.size() >= 20
+          && grupo in ['config', 'registros', 'ajustes', 'medidas'];
+      }
+    }
+  }
+}
