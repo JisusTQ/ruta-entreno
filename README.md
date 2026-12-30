@@ -50,4 +50,4 @@ así que solo entra quien tenga el enlace. Los dos enlaces dan los mismos permis
 | `js/perfil.js` | Nombre, trato y color de cada persona |
 | `js/vendor/` | Preact + htm y Firebase 13.5.1, incluidos para que abra sin señal |
 
-No hay que compilar nada: se edita y se sube. Para probar en el computador: `python3 -m http.server`.
+No hay que compilar nada: se edita, se sube el número de `CAJA` en `sw.js` y se publica. Sin ese número nuevo, los celulares siguen con la versión anterior. Para probar en el computador: `python3 -m http.server`.

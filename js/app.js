@@ -134,4 +134,10 @@ const raiz = document.getElementById('raiz');
 raiz.textContent = '';
 render(html`<${App} />`, raiz);
 
-if (firebaseConfig && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
+if (firebaseConfig && isSecureContext && 'serviceWorker' in navigator) {
+  const habia = !!navigator.serviceWorker.controller;
+  const inicio = Date.now();
+  // Si al abrir hay una versión nueva, entra de una vez. Más tarde no, para no interrumpir: entra la próxima vez.
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && Date.now() - inicio < 10000) location.reload(); });
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
