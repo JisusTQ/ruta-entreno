@@ -25,7 +25,7 @@ export function estadoDemo(hoy = aISO()) {
   rutina.forEach((lista, i) => { dias[((base - 1 + i) % 7) + 1] = lista; });
 
   est.info = {
-    nombre: 'Ella', entrenador: 'Entrenador',
+    nombre: 'Sofía', trato: 'f', color: 'petroleo', entrenador: 'Andrés', entrenadorTrato: 'm', entrenadorColor: 'petroleo',
     objetivo: { texto: 'Fortalecer pierna y glúteo para pasar de 40 a 60 kg en prensa', medida: 'Prensa, mejor serie de 10', unidad: 'kg', desde: 40, meta: 60 },
     reglas: { margen: 10, cambio: 50, vence: 7, auto: true },
   };

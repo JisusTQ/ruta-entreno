@@ -15,7 +15,8 @@ Con `config.js` en `null` abre en modo de prueba, con datos inventados.
 4. En **Configuración del proyecto > Tus apps**, registra una app web (`</>`), sin Hosting, y copia `firebaseConfig`.
 5. Pega ese objeto en `config.js`, en lugar de `null`.
 6. Sube los archivos a un repositorio público y activa **Settings > Pages > main / (root)**.
-7. Abre la página y toca **Crear y ver los enlaces**. Sale un enlace para ella y otro para el entrenador.
+7. Abre la página y toca **Crear una ruta nueva**. Sale un enlace para quien entrena y otro para quien arma el plan.
+   La primera vez, cada persona pone su nombre, cómo tratarla y su color.
 
 ## Quién puede ver los datos
 
@@ -40,6 +41,7 @@ así que solo entra quien tenga el enlace. Los dos enlaces dan los mismos permis
 | `js/motor.js` | Lógica de ajustes, sin pantalla |
 | `js/datos.js` | Guardado: Firebase o modo de prueba |
 | `js/ella.js`, `js/entrenador.js`, `js/progreso.js` | Pantallas |
+| `js/perfil.js` | Nombre, trato y color de cada persona |
 | `js/vendor/` | Preact + htm y Firebase 13.5.1, incluidos para que abra sin señal |
 
 No hay que compilar nada: se edita y se sube. Para probar en el computador: `python3 -m http.server`.

@@ -3,6 +3,7 @@
 import { html, useState, useEffect, useRef, useLayoutEffect, useMemo } from './vendor/preact.js';
 import { aISO, aFecha, sumar, entre, recorrer, listaSeries, volHecho, vol, proximaVez, faseEn, semanasTotales } from './motor.js';
 import { catalogoDe, TRENES, ZONAS } from './catalogo.js';
+import { entrenadorDe } from './perfil.js';
 
 export { html, useState, useEffect, useRef, useLayoutEffect, useMemo };
 
@@ -31,29 +32,26 @@ export function meta(cat, e, x) {
 const deA = (cat, e, a, b) => (a.kg === b.kg ? `de ${meta(cat, e, { ...a, kg: null })} a ${meta(cat, e, { ...b, kg: null })}` : `de ${meta(cat, e, a)} a ${meta(cat, e, b)}`);
 const cantidad = (cat, e, m) => (m.peso ? `más carga de la prevista (equivale a ${m.extra} ${unidad(cat, e, true)})` : `${m.extra} ${unidad(cat, e, true)} de más`);
 
-// Explica por qué un ejercicio no salió como estaba en el plan.
-export function porque(cat, it, hoy) {
+// Explica por qué un ejercicio no salió como estaba en el plan. Si paraEntrenador, se lo dice a él o ella.
+export function porque(cat, it, hoy, info, paraEntrenador) {
   const m = it.motivo;
-  const razon = m && ` ${mayus(cuando(m.fecha, hoy))} hiciste ${cantidad(cat, it.de || it.e, m)}.`;
+  const razon = m && ` ${mayus(cuando(m.fecha, hoy))} ${paraEntrenador ? 'hizo' : 'hiciste'} ${cantidad(cat, it.de || it.e, m)}.`;
+  const hecho = (tu, otro) => (paraEntrenador ? tu : `${entrenadorDe(info)} ${otro}`);
   if (it.tipo === 'baja') return `Bajó ${deA(cat, it.e, it.base, it)}.${razon}`;
-  if (it.tipo === 'cambio') return `Reemplaza a ${nombreEj(cat, it.de)}.${razon || ' Lo cambió tu entrenador.'}`;
-  if (it.tipo === 'fijo') return `Tu entrenador lo ajustó. En el plan: ${meta(cat, it.e, it.antes || it.base)}.`;
-  if (it.tipo === 'agregado') return 'Tu entrenador lo agregó para este día.';
-  if (it.tipo === 'quitado') return 'Tu entrenador lo quitó este día.';
+  if (it.tipo === 'cambio') return `Reemplaza a ${nombreEj(cat, it.de)}.${razon || ` ${hecho('Lo cambiaste', 'lo cambió')}.`}`;
+  if (it.tipo === 'fijo') return `${hecho('Lo ajustaste', 'lo ajustó')}. En el plan: ${meta(cat, it.e, it.antes || it.base)}.`;
+  if (it.tipo === 'agregado') return `${hecho('Lo agregaste', 'lo agregó')} para este día.`;
+  if (it.tipo === 'quitado') return `${hecho('Lo quitaste', 'lo quitó')} este día.`;
   return '';
 }
-// Lo mismo, dicho para el entrenador.
-export const porqueEntrenador = (cat, it, hoy) => porque(cat, it, hoy)
-  .replace(' hiciste ', ' hizo ').replace('Tu entrenador lo ajustó', 'Lo ajustaste').replace('Lo cambió tu entrenador', 'Lo cambiaste')
-  .replace('Tu entrenador lo agregó', 'Lo agregaste').replace('Tu entrenador lo quitó', 'Lo quitaste');
 
 // Qué va a pasar por lo que se está registrando hoy.
-export function consecuencia({ dias, cat, estado }, e, fecha, hoy) {
+export function consecuencia({ dias, cat, info }, e, fecha, hoy) {
   const p = proximaVez(dias, e, fecha);
   const it = p?.it.propuesta || p?.it;
   if (!p || it.motivo?.fecha !== fecha) return null;
   const cambio = it.tipo === 'cambio' ? `se cambia por ${nombreEj(cat, it.e)}, ${meta(cat, it.e, it)}` : `baja ${deA(cat, it.e, it.base, it)}`;
-  return { fecha: p.fecha, texto: p.it.propuesta ? `Si el entrenador lo aprueba, ${cuando(p.fecha, hoy)} ${cambio}.` : `${mayus(cuando(p.fecha, hoy))} ${cambio}.` };
+  return { fecha: p.fecha, texto: p.it.propuesta ? `Si ${entrenadorDe(info, true)} lo aprueba, ${cuando(p.fecha, hoy)} ${cambio}.` : `${mayus(cuando(p.fecha, hoy))} ${cambio}.` };
 }
 // Cuánto se pasó hasta ahora en las series ya hechas.
 export function sobrante(it, h) {
@@ -95,7 +93,7 @@ export function Conexion({ ruta, ella }) {
     local: 'Modo de prueba',
     conectando: 'Conectando',
     guardando: 'Guardando',
-    'en-linea': ella ? 'Tu entrenador lo ve en vivo' : 'Conectado en vivo',
+    'en-linea': ella ? `${entrenadorDe(ruta.info)} lo ve en vivo` : 'Conectado en vivo',
     'sin-conexion': ella ? 'Sin señal: queda guardado aquí' : 'Sin señal: puede haber datos nuevos',
   }[ruta.conexion];
   return html`<span class="conexion ${ruta.conexion}" role="status">${t}</span>`;

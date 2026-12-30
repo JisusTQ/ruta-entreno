@@ -1,10 +1,11 @@
 // Vista del entrenador: seguir en vivo, revisar ajustes, armar el plan y poner las reglas.
 
 import { html, useState, useEffect, useRef, useRuta, useAhora, Conexion, Liga, Camino, Cifra, ElegirEjercicio, TextoGuardado, Copiar, Nav,
-  nombreDia, fechaCorta, mayus, cuando, hace, nombreEj, meta, porqueEntrenador, consecuencia, sobrante, unidad, listaSeries, sumar, ZONAS, TRENES } from './ui.js';
+  nombreDia, fechaCorta, mayus, cuando, hace, nombreEj, meta, porque, consecuencia, sobrante, unidad, listaSeries, sumar, ZONAS, TRENES } from './ui.js';
 import { resumenDia, lunesDe, REGLAS } from './motor.js';
 import { BORRAR } from './datos.js';
 import { Progreso } from './progreso.js';
+import { FormPerfil, perfilDe, guardarPerfil, deportista } from './perfil.js';
 import { CambiarSemana } from './ella.js';
 
 const LIMPIO = { s: BORRAR, r: BORRAR, kg: BORRAR, quitar: BORRAR, por: BORRAR, plan: BORRAR };
@@ -44,7 +45,7 @@ function Renglon({ ruta, fecha, it }) {
   return html`<li class=${`renglon ${it.tipo}`}>
     <span class="nombre">${nombreEj(cat, it.e)}</span>
     <span class="objetivo">${it.tipo === 'quitado' ? 'Quitado' : meta(cat, it.e, it)}</span>
-    ${it.tipo !== 'igual' && html`<p class="ajuste">${porqueEntrenador(cat, it, hoy)}</p>`}
+    ${it.tipo !== 'igual' && html`<p class="ajuste">${porque(cat, it, hoy, null, true)}</p>`}
     ${series.length > 0 && html`<span class="marcas izq" aria-label="Lo que hizo">${series.map((x) => html`<b key=${x.n} class=${x.r > it.r ? 'mas' : ''}>${x.r}</b>`)}</span>`}
     ${it.perdon && html`<p class="ajuste">Lo dejaste como el plan aunque venía de hacer más.</p>`}
     ${p && html`<p class="ajuste">Propuesta: ${p.tipo === 'cambio' ? `cambiar por ${nombreEj(cat, p.e)}, ${meta(cat, p.e, p)}` : `bajar a ${meta(cat, p.e, p)}`}. ${mayus(cuando(p.motivo.fecha, hoy))} hizo ${p.motivo.extra} ${unidad(cat, claveDe(it), true)} de más.</p>`}
@@ -78,7 +79,7 @@ function EnVivo({ ruta, ir }) {
   const dia = dias[hoy];
   const reg = dia.reg;
   const res = resumenDia(dia);
-  const ella = info.nombre || 'Ella';
+  const ella = deportista(info);
   const items = dia.items.filter((i) => i.tipo !== 'quitado');
   const extras = res.extras.map((e) => ({ e, s: 0, r: 0, kg: null, base: { s: 0, r: 0, kg: null }, tipo: 'extra' }));
   const empezo = res.hechas > 0;
@@ -120,11 +121,11 @@ function EnVivo({ ruta, ir }) {
               const x = s.find((y) => y.n === i + 1);
               return html`<b key=${`${i}-${x?.r}`} class=${x ? (x.r > it.r ? 'mas nueva' : 'nueva') : 'falta'}>${x ? x.r : ''}${x?.kg && x.kg !== it.kg ? html`<small>${x.kg} kg</small>` : ''}</b>`;
             })}</span>
-            ${it.tipo !== 'igual' && it.tipo !== 'extra' && html`<p class="ajuste">${porqueEntrenador(cat, it, hoy)}</p>`}
+            ${it.tipo !== 'igual' && it.tipo !== 'extra' && html`<p class="ajuste">${porque(cat, it, hoy, null, true)}</p>`}
             ${sobra > 0 && html`<p class="aviso">Va ${sobra} ${unidad(cat, it.e, true)} por encima. ${ef ? ef.texto : 'Dentro del margen.'}</p>`}
           </li>`;
         })}</ul>
-        ${!items.length && !extras.length && html`<p class="vacio">Cuando ${ella === 'Ella' ? 'ella' : ella} registre algo, aparece aquí al instante.</p>`}
+        ${!items.length && !extras.length && html`<p class="vacio">${info.nombre ? `Cuando ${info.nombre} registre algo` : 'Cuando haya algo registrado'}, aparece aquí al instante.</p>`}
       </section>
       <div>
         <section>
@@ -244,7 +245,7 @@ function Plan({ ruta, avisarSucio }) {
       </section>
       ${(sucio || guardado) && html`<div class="guardar" role="status">${sucio
         ? html`<span>Hay cambios sin guardar</span><button type="button" class="boton" onClick=${() => { setB(inicial()); setSucio(false); }}>Descartar</button><button type="button" class="boton principal" onClick=${guardar}>Guardar plan</button>`
-        : html`<span>Plan guardado. ${info.nombre || 'Ella'} ya lo ve.</span>`}</div>`}
+        : html`<span>Plan guardado. ${info.nombre ? `${info.nombre} ya lo ve.` : 'Ya se ve en la otra vista.'}</span>`}</div>`}
     </main>`;
 }
 
@@ -254,7 +255,6 @@ function Ajustes({ ruta, enlaces }) {
   const r = { ...REGLAS, ...info.reglas };
   const regla = (x) => almacen.mezclar('info', { reglas: x });
   const ej = (id, x) => almacen.mezclar('config/catalogo', { ej: { [id]: x } });
-  const nombre = (k) => (e) => { const v = e.target.value.trim(); if (v !== (info[k] || '')) almacen.mezclar('info', { [k]: v }); };
   const dudas = Object.values(cat).filter((x) => x.duda && !x.visto);
   return html`<header class="campo bajo"><h1>Ajustes</h1></header>
     <main class="contenido dosCol">
@@ -269,11 +269,10 @@ function Ajustes({ ruta, enlaces }) {
         <p class="tenue">Si hace menos de lo previsto, la app nunca le sube la carga por su cuenta.</p>
       </section>
       <section>
-        <h2>Nombres</h2>
-        <div class="campos"><label>Quien entrena<input type="text" value=${info.nombre || ''} onBlur=${nombre('nombre')} /></label>
-        <label>Entrenador<input type="text" value=${info.entrenador || ''} onBlur=${nombre('entrenador')} /></label></div>
+        <h2>Tu perfil</h2>
+        <${FormPerfil} valor=${perfilDe(info, 'entrenador')} rol="entrenador" id="ajustes" alCambiar=${(x, escribiendo) => { if (!escribiendo && x.nombre !== '') guardarPerfil(almacen, 'entrenador', x); }} />
         ${enlaces && html`<h2>Enlaces</h2>
-          <div class="acciones"><${Copiar} texto=${enlaces.ella}>Copiar el enlace de ella<//><${Copiar} texto=${enlaces.entrenador}>Copiar el del entrenador<//>
+          <div class="acciones"><${Copiar} texto=${enlaces.ella}>Copiar el enlace de ${info.nombre || 'quien entrena'}<//><${Copiar} texto=${enlaces.entrenador}>Copiar el mío<//>
           <button type="button" class="boton" onClick=${() => descargar(ruta)}>Descargar registros (CSV)</button></div>
           <p class="tenue">El enlace es la llave: quien lo tenga puede ver y cambiar los datos. Compártelo solo entre ustedes dos.</p>`}
       </section>
@@ -319,7 +318,7 @@ export function VistaEntrenador({ almacen, enlaces }) {
   const caja = useRef();
   const mover = (v) => { setVista(v); setEspera(null); caja.current?.scrollTo?.(0, 0); if (!caja.current?.closest('.duo')) scrollTo(0, 0); };
   const ir = (v) => (sucio.current && v !== vista ? setEspera(v) : mover(v));
-  return html`<div class="app entrenador" ref=${caja}>
+  return html`<div class="app entrenador" data-color=${ruta.info.entrenadorColor || 'petroleo'} ref=${caja}>
     <div class="barra"><span class="marca">Ruta</span>
       <${Nav} opciones=${[['vivo', 'En vivo'], ['semana', 'Semana'], ['plan', 'Plan'], ['progreso', 'Progreso'], ['ajustes', 'Ajustes']]} actual=${vista} ir=${ir} />
       <${Conexion} ruta=${ruta} /></div>
