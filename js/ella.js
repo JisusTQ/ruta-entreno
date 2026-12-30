@@ -1,11 +1,13 @@
 // Vista de ella: lo que toca hoy, registrar cada serie y ver qué cambia después.
 
 import { html, useState, useEffect, useRef, useRuta, Conexion, Liga, Camino, Cifra, ElegirEjercicio, TextoGuardado, Nav,
-  Copiar, nombreDia, fechaCorta, mayus, cuando, unidad, nombreEj, meta, porque, consecuencia, sobrante, listaSeries, sumar, entre } from './ui.js';
+  Copiar, nombreDia, fechaCorta, mayus, cuando, unidad, cuantos, cuenta, nombreEj, meta, porque, consecuencia, sobrante, listaSeries, sumar, entre } from './ui.js';
 import { resumenDia, lunesDe } from './motor.js';
 import { FormPerfil, perfilDe, guardarPerfil, entrenadorDe, segun } from './perfil.js';
 import { BORRAR } from './datos.js';
 import { Progreso } from './progreso.js';
+
+export const ESFUERZO = ['Suave', 'Bien', 'Duro', 'Muy duro'];
 
 /* ---------- Guardar lo que registra ---------- */
 function acciones({ almacen, dias, estado }, fecha) {
@@ -22,6 +24,7 @@ function acciones({ almacen, dias, estado }, fecha) {
     sacar: (e) => escribir({ items: { [e]: BORRAR } }),
     nota: (t) => escribir({ nota: t }),
     terminar: (si) => escribir({ fin: si ? Date.now() : BORRAR }),
+    esfuerzo: (n) => escribir({ esfuerzo: n }),
   };
 }
 
@@ -81,7 +84,7 @@ function Ejercicio({ ruta, fecha, it, abierto, alternar, siguiente, irSiguiente,
         ${Array.from({ length: filas }, (_, i) => html`<${Serie} key=${i + 1} n=${i + 1} it=${it} serie=${porN[i + 1]} cat=${cat} sugerido=${sugerido}
           guardar=${(s) => { if (s && i + 1 > Math.max(it.s, ...series.map((x) => x.n), 0)) setMas(Math.max(0, mas - 1)); hacer.serie(it.e, i + 1, s); }} />`)}
       </ol>
-      ${sobra > 0 && html`<p class="aviso">Vas ${sobra} ${unidad(cat, it.e, true)} por encima${it.tipo === 'extra' ? ' del plan' : ''}. ${efecto ? efecto.texto : 'Está dentro del margen, no cambia nada.'}</p>`}
+      ${sobra > 0 && html`<p class="aviso">Vas ${cuenta(cat, it.e, sobra)} por encima${it.tipo === 'extra' ? ' del plan' : ''}. ${efecto ? efecto.texto : 'Está dentro del margen, no cambia nada.'}</p>`}
       ${h?.molestia && html`<p class="aviso fuerte">${entrenadorDe(ruta.info)} ya ve que te molestó. Si duele, para este ejercicio.</p>`}
       <div class="acciones">
         <button type="button" class="boton" onClick=${() => setMas(mas + 1)}>Agregar serie</button>
@@ -93,7 +96,7 @@ function Ejercicio({ ruta, fecha, it, abierto, alternar, siguiente, irSiguiente,
   </li>`;
 }
 
-function Hoy({ ruta, fecha, setFecha }) {
+function Hoy({ ruta, fecha, setFecha, descansar }) {
   const { estado, dias, cat, hoy, info } = ruta;
   const dia = dias[fecha] || { fecha, items: [], reg: estado.registros[fecha] };
   const reg = dia.reg;
@@ -109,7 +112,13 @@ function Hoy({ ruta, fecha, setFecha }) {
   const actual = abierto === undefined ? pendiente?.e : abierto;
   const base = acciones(ruta, fecha);
   // Al registrar, el ejercicio queda abierto: así se alcanza a leer qué cambia después.
-  const hacer = { ...base, serie: (e, n, s) => { setAbierto(e); base.serie(e, n, s); } };
+  const hacer = { ...base, serie: (e, n, s) => {
+    setAbierto(e);
+    const nueva = s && !reg?.items?.[e]?.series?.[n];
+    if (fecha === hoy && nueva && res.faltan > 1) descansar();
+    if (!s) descansar(true);
+    base.serie(e, n, s);
+  } };
   const abrir = (e) => {
     setAbierto(e);
     setTimeout(() => document.getElementById(`ej-${e}`)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }), 30);
@@ -123,8 +132,8 @@ function Hoy({ ruta, fecha, setFecha }) {
   const [titulo, sub] = !estado.plan ? [n ? `Hola, ${n}` : 'Hola', 'Tu plan está en camino.']
     : !todos.length ? [esHoy ? `Hoy descansas${n ? `, ${n}` : ''}` : 'Día de descanso']
     : reg?.fin ? [esHoy && n ? `Muy bien, ${n}` : 'Entrenamiento terminado', `Hiciste ${res.hechas} de ${res.plan} series.`]
-    : futuro ? [`${items.length} ejercicios, ${res.plan} series`]
-    : !res.hechas && esHoy && n ? [`Hola, ${n}`, `${segun(info.trato, '¿Lista?', '¿Listo?', '¿Empezamos?')} Hoy tocan ${items.length} ejercicios, ${res.plan} series.`]
+    : futuro ? [`${cuantos(items.length, 'ejercicio', 'ejercicios')}, ${cuantos(res.plan, 'serie', 'series')}`]
+    : !res.hechas && esHoy && n ? [`Hola, ${n}`, `${segun(info.trato, '¿Lista?', '¿Listo?', '¿Empezamos?')} Hoy ${items.length === 1 ? 'toca' : 'tocan'} ${cuantos(items.length, 'ejercicio', 'ejercicios')}, ${cuantos(res.plan, 'serie', 'series')}.`]
     : [`${res.hechas} de ${res.plan} series`];
 
   return html`<header class="campo">
@@ -138,6 +147,8 @@ function Hoy({ ruta, fecha, setFecha }) {
       <h1>${titulo}</h1>
       ${sub && html`<p class="sub">${sub}</p>`}
       ${todos.length > 0 && html`<${Liga} dia=${dia} cat=${cat} alto=${132} alTocar=${futuro ? null : abrir} />`}
+      ${reg?.fin && !futuro && html`<div class="esfuerzo" role="group" aria-label="Cómo estuvo el entrenamiento"><p>¿Cómo estuvo?</p>
+        ${ESFUERZO.map((t, i) => html`<button key=${t} type="button" aria-pressed=${reg.esfuerzo === i + 1 ? 'true' : 'false'} onClick=${() => hacer.esfuerzo(i + 1)}>${t}</button>`)}</div>`}
       ${mensaje && html`<p class="mensaje"><b>${entrenadorDe(info)}:</b> ${mensaje}</p>`}
     </header>
     <main class="contenido">
@@ -155,8 +166,8 @@ function Hoy({ ruta, fecha, setFecha }) {
         <${ElegirEjercicio} cat=${cat} texto="Agregar otro ejercicio" sin=${todos.map((i) => i.e)} alElegir=${(e) => { if (e) { hacer.agregar(e); abrir(e); } }} />
         <label for=${`nota-${fecha}`}>Nota para ${entrenadorDe(info, true)}</label>
         <${TextoGuardado} key=${fecha} id=${`nota-${fecha}`} valor=${reg?.nota} placeholder="Cómo te sentiste, qué cambiaste" alGuardar=${hacer.nota} />
-        ${res.hechas > 0 && html`<button type="button" class=${`boton ancho ${reg?.fin ? '' : 'principal'}`} onClick=${() => hacer.terminar(!reg?.fin)}>${reg?.fin ? 'Volver a abrir el entrenamiento' : 'Terminar entrenamiento'}</button>`}
-        ${reg?.fin && res.faltan > 0 && html`<p class="tenue">Quedaron ${res.faltan} series sin hacer. No se te suman a otro día.</p>`}
+        ${res.hechas > 0 && html`<button type="button" class=${`boton ancho ${reg?.fin ? '' : 'principal'}`} onClick=${() => { descansar(true); hacer.terminar(!reg?.fin); if (!reg?.fin) (document.querySelector('.ella')?.closest('.duo') ? document.querySelector('.ella') : window).scrollTo({ top: 0, behavior: 'smooth' }); }}>${reg?.fin ? 'Volver a abrir el entrenamiento' : 'Terminar entrenamiento'}</button>`}
+        ${reg?.fin && res.faltan > 0 && html`<p class="tenue">${res.faltan === 1 ? 'Quedó' : 'Quedaron'} ${cuantos(res.faltan, 'serie', 'series')} sin hacer. No se te suman a otro día.</p>`}
       </div>`}
     </main>`;
 }
@@ -200,11 +211,47 @@ export function CambiarSemana({ lunes, setLunes, hoy, max = 14 }) {
   </div>`;
 }
 
+/* ---------- Reloj de descanso ---------- */
+const vibrar = (p) => { try { navigator.vibrate?.(p); } catch { /* el teléfono no vibra */ } };
+function Descanso({ reloj, setReloj }) {
+  const [ahora, set] = useState(Date.now());
+  const aviso = useRef(false);
+  useEffect(() => { aviso.current = false; set(Date.now()); const t = setInterval(() => set(Date.now()), 250); return () => clearInterval(t); }, [reloj.fin]);
+  const falta = Math.max(0, reloj.fin - ahora);
+  useEffect(() => {
+    if (falta > 0 || aviso.current) return undefined;
+    aviso.current = true;
+    vibrar([180, 90, 180]);
+    const t = setTimeout(() => setReloj(null), 6000);
+    return () => clearTimeout(t);
+  }, [falta === 0]);
+  const s = Math.ceil(falta / 1000);
+  return html`<div class=${`descanso ${falta ? '' : 'listo'}`} role="timer">
+    <i style=${{ width: `${(falta / reloj.total) * 100}%` }}></i>
+    <b>${falta ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'A la siguiente'}</b>
+    ${falta > 0 && html`<span>Descansa</span><button type="button" onClick=${() => setReloj({ fin: reloj.fin + 15000, total: Math.max(reloj.total, falta + 15000) })}>+15 s</button>`}
+    <button type="button" onClick=${() => setReloj(null)}>${falta ? 'Saltar' : 'Cerrar'}</button>
+  </div>`;
+}
+
+/* ---------- Mensaje rápido del entrenador ---------- */
+function Toque({ ruta }) {
+  const { estado, hoy, almacen, info } = ruta;
+  const x = estado.ajustes[hoy]?.toque;
+  const nuevo = x && x.t > (estado.registros[hoy]?.visto || 0) && Date.now() - x.t < 2 * 3600000;
+  useEffect(() => { if (nuevo) vibrar(120); }, [x?.t]);
+  if (!nuevo) return null;
+  return html`<div class="toque" role="alert" key=${x.t}><p><b>${entrenadorDe(info)}</b>${x.texto}</p>
+    <button type="button" onClick=${() => almacen.mezclar(`registros/${hoy}`, { visto: x.t })}>Entendido</button></div>`;
+}
+
+const DESCANSOS = [[0, 'Sin reloj'], [30, '30 s'], [60, '1 min'], [90, '1 min 30'], [120, '2 min']];
 function Perfil({ ruta, enlaces }) {
   const { almacen, info } = ruta;
   return html`<header class="campo bajo"><div class="fila"><span class="marca">Ruta</span><${Conexion} ruta=${ruta} ella /></div><h1>${info.nombre || 'Tu perfil'}</h1></header>
     <main class="contenido">
       <${FormPerfil} valor=${perfilDe(info, 'ella')} rol="ella" id="perfil" alCambiar=${(x, escribiendo) => { if (!escribiendo && x.nombre !== '') guardarPerfil(almacen, 'ella', x); }} />
+      <fieldset><legend>Descanso entre series</legend><div class="opciones">${DESCANSOS.map(([s, t]) => html`<label key=${s}><input type="radio" name="descanso" checked=${(info.descanso ?? 60) === s} onChange=${() => almacen.mezclar('info', { descanso: s })} /><span>${t}</span></label>`)}</div></fieldset>
       ${enlaces && html`<section><h2>Tenla como app en el celular</h2>
         <p>En iPhone, abre tu enlace en Safari, toca Compartir y luego "Agregar a inicio". En Android, abre el menú de Chrome y toca "Agregar a la pantalla principal".</p>
         <div class="acciones"><${Copiar} texto=${enlaces.ella}>Copiar mi enlace<//></div>
@@ -216,15 +263,18 @@ export function VistaElla({ almacen, enlaces }) {
   const ruta = useRuta(almacen);
   const [vista, setVista] = useState('hoy');
   const [fecha, setFecha] = useState(null);
+  const [reloj, setReloj] = useState(null);
+  const descansar = (parar) => { const s = ruta.info.descanso ?? 60; setReloj(parar || !s ? null : { fin: Date.now() + s * 1000, total: s * 1000 }); };
   const caja = useRef();
   const ir = (v) => { setVista(v); caja.current?.scrollTo?.(0, 0); if (!caja.current?.closest('.duo')) scrollTo(0, 0); };
   return html`<div class="app ella" data-color=${ruta.info.color || 'petroleo'} ref=${caja}>
     <div class="pantalla">
-      ${vista === 'hoy' && html`<${Hoy} ruta=${ruta} fecha=${fecha || ruta.hoy} setFecha=${(f) => setFecha(f === ruta.hoy ? null : f)} />`}
+      ${vista === 'hoy' && html`<${Hoy} ruta=${ruta} fecha=${fecha || ruta.hoy} setFecha=${(f) => setFecha(f === ruta.hoy ? null : f)} descansar=${descansar} />`}
       ${vista === 'semana' && html`<${Semana} ruta=${ruta} irDia=${(f) => { setFecha(f === ruta.hoy ? null : f); ir('hoy'); }} />`}
       ${vista === 'progreso' && html`<${Progreso} ruta=${ruta} ella />`}
       ${vista === 'perfil' && html`<${Perfil} ruta=${ruta} enlaces=${enlaces} />`}
     </div>
-    <${Nav} opciones=${[['hoy', 'Hoy'], ['semana', 'Semana'], ['progreso', 'Progreso'], ['perfil', 'Perfil']]} actual=${vista} ir=${(v) => { if (v === 'hoy') setFecha(null); ir(v); }} />
+    <div class="pie"><${Toque} ruta=${ruta} />${reloj && html`<${Descanso} reloj=${reloj} setReloj=${setReloj} />`}
+    <${Nav} opciones=${[['hoy', 'Hoy'], ['semana', 'Semana'], ['progreso', 'Progreso'], ['perfil', 'Perfil']]} actual=${vista} ir=${(v) => { if (v === 'hoy') setFecha(null); ir(v); }} /></div>
   </div>`;
 }

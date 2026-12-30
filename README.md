@@ -18,6 +18,12 @@ Con `config.js` en `null` abre en modo de prueba, con datos inventados.
 7. Abre la página y toca **Crear una ruta nueva**. Sale un enlace para quien entrena y otro para quien arma el plan.
    La primera vez, cada persona pone su nombre, cómo tratarla y su color.
 
+## Mientras entrena
+
+- Al marcar una serie arranca el reloj de descanso. El tiempo se elige en Perfil.
+- El entrenador manda mensajes rápidos que le saltan en pantalla a quien entrena, y ve cuándo los leyó.
+- Al terminar, quien entrena dice cómo estuvo. También puede marcar molestias y dejar una nota.
+
 ## Quién puede ver los datos
 
 El enlace es la llave. Lleva un código de 25 letras al azar y las reglas no permiten listar códigos,

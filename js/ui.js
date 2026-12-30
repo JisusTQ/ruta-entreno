@@ -23,6 +23,8 @@ export function cuando(fecha, hoy) {
 }
 export const num = (n) => new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 }).format(n);
 export const unidad = (cat, e, largo) => (cat[e]?.u === 'seg' ? (largo ? 'segundos' : 's') : largo ? 'repeticiones' : '');
+export const cuantos = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+export const cuenta = (cat, e, n) => (cat[e]?.u === 'seg' ? cuantos(n, 'segundo', 'segundos') : cuantos(n, 'repetición', 'repeticiones'));
 export const nombreEj = (cat, e) => cat[e]?.n || 'Ejercicio eliminado';
 export function meta(cat, e, x) {
   const u = unidad(cat, e);
@@ -30,7 +32,7 @@ export function meta(cat, e, x) {
 }
 // Compara dos dosis sin repetir el peso cuando es el mismo.
 const deA = (cat, e, a, b) => (a.kg === b.kg ? `de ${meta(cat, e, { ...a, kg: null })} a ${meta(cat, e, { ...b, kg: null })}` : `de ${meta(cat, e, a)} a ${meta(cat, e, b)}`);
-const cantidad = (cat, e, m) => (m.peso ? `más carga de la prevista (equivale a ${m.extra} ${unidad(cat, e, true)})` : `${m.extra} ${unidad(cat, e, true)} de más`);
+const cantidad = (cat, e, m) => (m.peso ? `más carga de la prevista (equivale a ${cuenta(cat, e, m.extra)})` : `${cuenta(cat, e, m.extra)} de más`);
 
 // Explica por qué un ejercicio no salió como estaba en el plan. Si paraEntrenador, se lo dice a él o ella.
 export function porque(cat, it, hoy, info, paraEntrenador) {
@@ -161,11 +163,13 @@ export function Liga({ dia, cat, alto = 150, nombres, alTocar }) {
   let d = `M0 ${T}`;
   tramos.forEach(([bx, top], i) => {
     const junto = i > 0 && bx - (tramos[i - 1][0] + ancho) <= sep + 0.5;
-    if (!junto) d += ` L${Math.max(0, bx - p)} ${T} C${bx - p * 0.4} ${T} ${bx - p * 0.4} ${top - 2} ${bx} ${top - 2}`;
+    if (!junto && bx < p) d += ` L${bx} ${T} L${bx} ${top - 2}`;
+    else if (!junto) d += ` L${Math.max(0, bx - p)} ${T} C${bx - p * 0.4} ${T} ${bx - p * 0.4} ${top - 2} ${bx} ${top - 2}`;
     else d += ` L${bx} ${top - 2}`;
     d += ` L${bx + ancho} ${top - 2}`;
     const sig = tramos[i + 1];
-    if (!sig || sig[0] - (bx + ancho) > sep + 0.5) d += ` C${bx + ancho + p * 0.4} ${top - 2} ${bx + ancho + p * 0.4} ${T} ${bx + ancho + p} ${T}`;
+    if (!sig && bx + ancho + p > usado) d += ` L${bx + ancho} ${T}`;
+    else if (!sig || sig[0] - (bx + ancho) > sep + 0.5) d += ` C${bx + ancho + p * 0.4} ${top - 2} ${bx + ancho + p * 0.4} ${T} ${bx + ancho + p} ${T}`;
   });
   d += ` L${Math.max(usado, 1)} ${T}`;
   const hechas = grupos.flatMap((g) => g.barras).filter((b) => b.s).length;
@@ -177,7 +181,7 @@ export function Liga({ dia, cat, alto = 150, nombres, alTocar }) {
         ${c.barras}
         <rect x=${c.x0 - 4} y="0" width=${c.x1 - c.x0 + 8} height=${alto} fill="transparent" />
       </g>`)}
-      ${w > 0 && total > 0 && html`<path class="banda" d=${d} />`}
+      ${w > 0 && total > 0 && html`<path key=${`b${hechas}`} class="banda" d=${d} />`}
     </svg>
     ${nombres && w > 560 && html`<div class="ligaNombres" aria-hidden="true">
       ${cuerpos.map((c) => html`<span key=${c.g.it.e} style=${{ left: `${c.x0}px`, width: `${c.x1 - c.x0 + sepG - 8}px` }}>${nombreEj(cat, c.g.it.e)}</span>`)}

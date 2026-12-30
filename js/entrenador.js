@@ -1,12 +1,12 @@
 // Vista del entrenador: seguir en vivo, revisar ajustes, armar el plan y poner las reglas.
 
 import { html, useState, useEffect, useRef, useRuta, useAhora, Conexion, Liga, Camino, Cifra, ElegirEjercicio, TextoGuardado, Copiar, Nav,
-  nombreDia, fechaCorta, mayus, cuando, hace, nombreEj, meta, porque, consecuencia, sobrante, unidad, listaSeries, sumar, ZONAS, TRENES } from './ui.js';
+  nombreDia, fechaCorta, mayus, cuando, hace, nombreEj, meta, porque, consecuencia, sobrante, unidad, cuantos, cuenta, listaSeries, sumar, ZONAS, TRENES } from './ui.js';
 import { resumenDia, lunesDe, REGLAS } from './motor.js';
 import { BORRAR } from './datos.js';
 import { Progreso } from './progreso.js';
 import { FormPerfil, perfilDe, guardarPerfil, deportista } from './perfil.js';
-import { CambiarSemana } from './ella.js';
+import { CambiarSemana, ESFUERZO } from './ella.js';
 
 const LIMPIO = { s: BORRAR, r: BORRAR, kg: BORRAR, quitar: BORRAR, por: BORRAR, plan: BORRAR };
 const claveDe = (it) => it.de || it.e;
@@ -22,6 +22,7 @@ function ajustes({ almacen, estado }, fecha) {
     aprobar: (it) => { const p = it.propuesta; poner(claveDe(it), p.de ? { por: { e: p.e, s: p.s, r: p.r, kg: p.kg } } : { s: p.s, r: p.r, kg: p.kg }); },
     agregar: (x) => almacen.mezclar(`ajustes/${fecha}`, { extra: [...extra.filter((y) => y.e !== x.e), x] }),
     sacarExtra: (e) => almacen.mezclar(`ajustes/${fecha}`, { extra: extra.filter((y) => y.e !== e) }),
+    toque: (texto) => almacen.mezclar(`ajustes/${fecha}`, { toque: { texto, t: Date.now() } }),
     mensaje: (t) => almacen.mezclar(`ajustes/${fecha}`, { mensaje: t }),
   };
 }
@@ -48,7 +49,7 @@ function Renglon({ ruta, fecha, it }) {
     ${it.tipo !== 'igual' && html`<p class="ajuste">${porque(cat, it, hoy, null, true)}</p>`}
     ${series.length > 0 && html`<span class="marcas izq" aria-label="Lo que hizo">${series.map((x) => html`<b key=${x.n} class=${x.r > it.r ? 'mas' : ''}>${x.r}</b>`)}</span>`}
     ${it.perdon && html`<p class="ajuste">Lo dejaste como el plan aunque venía de hacer más.</p>`}
-    ${p && html`<p class="ajuste">Propuesta: ${p.tipo === 'cambio' ? `cambiar por ${nombreEj(cat, p.e)}, ${meta(cat, p.e, p)}` : `bajar a ${meta(cat, p.e, p)}`}. ${mayus(cuando(p.motivo.fecha, hoy))} hizo ${p.motivo.extra} ${unidad(cat, claveDe(it), true)} de más.</p>`}
+    ${p && html`<p class="ajuste">Propuesta: ${p.tipo === 'cambio' ? `cambiar por ${nombreEj(cat, p.e)}, ${meta(cat, p.e, p)}` : `bajar a ${meta(cat, p.e, p)}`}. ${mayus(cuando(p.motivo.fecha, hoy))} hizo ${cuenta(cat, claveDe(it), p.motivo.extra)} de más.</p>`}
     ${fecha >= hoy && !edita && html`<div class="acciones">
       ${p && html`<button type="button" class="boton principal" onClick=${() => hacer.aprobar(it)}>Aprobar</button>`}
       ${(automatico || p) && html`<button type="button" class="boton" onClick=${() => hacer.comoElPlan(it)}>Dejar como el plan</button>`}
@@ -72,6 +73,21 @@ function Dosis({ v, set, cat }) {
   </div>`;
 }
 
+/* ---------- Mensajes rápidos: le saltan en pantalla mientras entrena ---------- */
+const RAPIDOS = ['¡Vas muy bien!', 'Baja un poco el peso', 'Más lento y controlado', 'Descansa un poco más', 'Hasta ahí por hoy'];
+function Rapidos({ ruta, enviar }) {
+  const { estado, hoy, info } = ruta;
+  const [otro, setOtro] = useState('');
+  const x = estado.ajustes[hoy]?.toque;
+  const visto = x && (estado.registros[hoy]?.visto || 0) >= x.t;
+  return html`<section><h2>Dile algo ahora</h2>
+    <div class="acciones">${RAPIDOS.map((t) => html`<button key=${t} type="button" class="boton" onClick=${() => enviar(t)}>${t}</button>`)}</div>
+    <form class="filaForm" onSubmit=${(e) => { e.preventDefault(); const t = otro.trim(); if (t) { enviar(t); setOtro(''); } }}>
+      <input id="otro-mensaje" type="text" maxlength="120" autocomplete="off" aria-label="Escribir otro mensaje" placeholder="Escribir otro" value=${otro} onInput=${(e) => setOtro(e.target.value)} /><button class="boton" disabled=${!otro.trim()}>Enviar</button></form>
+    ${x && html`<p class="tenue" role="status">"${x.texto}": ${visto ? `${deportista(info)} ya lo vio.` : 'enviado, sin ver todavía.'}</p>`}
+  </section>`;
+}
+
 /* ---------- En vivo ---------- */
 function EnVivo({ ruta, ir }) {
   const { estado, dias, cat, hoy, info } = ruta;
@@ -88,9 +104,9 @@ function EnVivo({ ruta, ir }) {
     : empezo ? `${ella} va en ${res.hechas} de ${res.plan} series`
     : !items.length ? `${ella} descansa hoy` : `${ella} no ha empezado`;
   const sub = !estado.plan ? 'Define el objetivo, las fases y los ejercicios de cada día.'
-    : reg?.fin ? `Entrenó ${Math.max(1, Math.round((reg.fin - reg.inicio) / 60000))} minutos.`
+    : reg?.fin ? `Entrenó ${cuantos(Math.max(1, Math.round((reg.fin - reg.inicio) / 60000)), 'minuto', 'minutos')}${reg.esfuerzo ? ` y le pareció ${ESFUERZO[reg.esfuerzo - 1].toLowerCase()}` : ''}.`
     : empezo ? `Última serie ${hace(reg.ultima, ahora)}.`
-    : items.length ? `Hoy tocan ${items.length} ejercicios, ${res.plan} series.` : '';
+    : items.length ? `Hoy ${items.length === 1 ? 'toca' : 'tocan'} ${cuantos(items.length, 'ejercicio', 'ejercicios')}, ${cuantos(res.plan, 'serie', 'series')}.` : '';
   const cambios = [];
   for (let i = 1; i <= 7; i++) {
     const f = sumar(hoy, i);
@@ -122,7 +138,7 @@ function EnVivo({ ruta, ir }) {
               return html`<b key=${`${i}-${x?.r}`} class=${x ? (x.r > it.r ? 'mas nueva' : 'nueva') : 'falta'}>${x ? x.r : ''}${x?.kg && x.kg !== it.kg ? html`<small>${x.kg} kg</small>` : ''}</b>`;
             })}</span>
             ${it.tipo !== 'igual' && it.tipo !== 'extra' && html`<p class="ajuste">${porque(cat, it, hoy, null, true)}</p>`}
-            ${sobra > 0 && html`<p class="aviso">Va ${sobra} ${unidad(cat, it.e, true)} por encima. ${ef ? ef.texto : 'Dentro del margen.'}</p>`}
+            ${sobra > 0 && html`<p class="aviso">Va ${cuenta(cat, it.e, sobra)} por encima. ${ef ? ef.texto : 'Dentro del margen.'}</p>`}
           </li>`;
         })}</ul>
         ${!items.length && !extras.length && html`<p class="vacio">${info.nombre ? `Cuando ${info.nombre} registre algo` : 'Cuando haya algo registrado'}, aparece aquí al instante.</p>`}
@@ -134,6 +150,7 @@ function EnVivo({ ruta, ir }) {
           ${cambios.map(([f, l]) => html`<div key=${f}><h3>${mayus(cuando(f, hoy))}, ${fechaCorta(f)}</h3>
             <ul class="lista">${l.map((it) => html`<${Renglon} key=${claveDe(it)} ruta=${ruta} fecha=${f} it=${it} />`)}</ul></div>`)}
         </section>
+        ${estado.plan && html`<${Rapidos} ruta=${ruta} enviar=${hacer.toque} />`}
         <section>
           <h2>Mensaje para hoy</h2>
           <${TextoGuardado} key=${hoy} id="mensaje-hoy" aria-label="Mensaje para hoy" valor=${estado.ajustes[hoy]?.mensaje} placeholder="Lo verá arriba de su entrenamiento" alGuardar=${hacer.mensaje} />

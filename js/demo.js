@@ -48,7 +48,7 @@ export function estadoDemo(hoy = aISO()) {
     if (!items.length) continue;
     if (dado() < 0.12 && d !== ayer) continue; // algún día faltó
     const hora = new Date(...d.split('-').map((n, i) => +n - (i === 1 ? 1 : 0)), 7, 10).getTime();
-    const reg = { plan: items, inicio: hora, ultima: hora + 52 * 60000, fin: hora + 53 * 60000, items: {} };
+    const reg = { plan: items, inicio: hora, ultima: hora + 52 * 60000, fin: hora + 53 * 60000, esfuerzo: dado() < 0.6 ? 2 : 3, items: {} };
     for (const it of items) {
       const series = {};
       for (let n = 1; n <= it.s; n++) {

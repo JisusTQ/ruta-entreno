@@ -147,6 +147,7 @@ export function Historial({ ruta, ella }) {
             <span class="marcas">${listaSeries(h).map((s) => html`<b key=${s.n} class=${it && s.r > it.r ? 'mas' : ''}>${s.r}</b>`)}</span>
             <small>${it ? `Tocaba ${meta(cat, e, it)}` : 'Fuera del plan'}</small></li>`;
         })}</ul>
+        ${dia.reg.esfuerzo && html`<p>${ella ? 'Te' : 'Le'} pareció ${['suave', 'bien', 'duro', 'muy duro'][dia.reg.esfuerzo - 1]}.</p>`}
         ${dia.reg.nota && html`<p>${ella ? 'Tu nota' : 'Nota'}: ${dia.reg.nota}</p>`}
       </details>`;
     })}
